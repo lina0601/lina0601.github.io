@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Retro MP3 Player</title>
+<style>
+  * { box-sizing: border-box; }
+  :root {
+    --body-a:#f1f8ff; --body-b:#b9d8f5; --body-c:#e8f3ff;
+    --screen-a:#e3f1ff; --screen-b:#c5e0f8; --screen-ink:#294866;
+    --accent:#79aee0; --accent-dark:#477caf; --button-ink:#557da5;
+    --muted-ink:#6e859c;
+  }
+  .player.pink {
+    --body-a:#fff3f8; --body-b:#edc1d8; --body-c:#ffeaf3;
+    --screen-a:#ffeaf3; --screen-b:#f6cfe2; --screen-ink:#75435f;
+    --accent:#e49ac1; --accent-dark:#bd6f9b; --button-ink:#a65e87;
+    --muted-ink:#9d5c80;
+  }
+  html, body {
+    margin: 0; width: 100%; height: 100%; overflow: hidden;
+    background: transparent;
+    font-family: "Trebuchet MS", "Arial", sans-serif;
+  }
+  body { display: grid; place-items: center; }
+  .player {
+    position: relative;
+    width: min(94vw, 520px);
+    padding: 17px;
+    border-radius: 27px;
+    background: linear-gradient(145deg, var(--body-a), var(--body-b) 42%, var(--body-c) 70%, #a9b9c8);
+    border: 1px solid rgba(255,255,255,.95);
+    box-shadow: 0 16px 35px rgba(0,0,0,.22), inset 0 2px 3px #fff, inset 0 -3px 7px rgba(60,65,65,.25);
+    color: var(--screen-ink);
+    transition: background .25s ease, color .25s ease;
+  }
+  .topline {
+    position: relative;
+    z-index: 5;
+    display:flex; justify-content:space-between; align-items:center;
+    padding: 0 5px 11px;
+  }
+  .theme-switch {
+    position: relative;
+    z-index: 5;
+    pointer-events: auto;
+    display:flex; gap:6px; align-items:center;
+  }
+  .theme-switch button {
+    width:auto; height:25px; padding:0 9px; border-radius:14px;
+    font: bold 9px Arial,sans-serif; letter-spacing:.4px;
+  }
+  .theme-switch button.active {
+    outline:2px solid rgba(255,255,255,.95);
+    outline-offset:1px;
+    filter: brightness(0.95);
+    transform: translateY(1px);
+  }
+  .brand { font-size: 11px; font-weight: 800; letter-spacing: 3px; color:var(--muted-ink); }
+  .model { font: 9px Arial,sans-serif; letter-spacing: 1.5px; color:var(--muted-ink); }
+  .screen {
+    position: relative; overflow:hidden;
+    min-height: 210px; padding: 16px 18px 13px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, var(--screen-a), var(--screen-b));
+    border: 5px solid var(--accent-dark);
+    box-shadow: inset 0 3px 12px rgba(26,43,32,.23), 0 1px 1px #fff;
+    color:var(--screen-ink);
+    transition: background .25s ease, border-color .25s ease, color .25s ease;
+  }
+  .screen:after {
+    content:""; position:absolute; inset:0; pointer-events:none;
+    background: repeating-linear-gradient(to bottom, transparent 0 3px, rgba(36,65,45,.035) 4px 5px);
+  }
+  .screen-head { display:flex; justify-content:space-between; align-items:center; font: bold 10px monospace; letter-spacing:1px; opacity:.75; }
+  .status { display:flex; align-items:center; gap:5px; }
+  .battery { width:17px; height:8px; border:1px solid var(--screen-ink); border-radius:2px; padding:1px; position:relative; }
+  .battery:before { content:""; display:block; width:75%; height:100%; background:var(--screen-ink); }
+  .battery:after { content:""; position:absolute; right:-3px; top:2px; width:2px; height:3px; background:var(--screen-ink); }
+  .track { margin-top:17px; display:flex; gap:13px; align-items:center; }
+  .album {
+    flex:0 0 94px; width:94px; height:94px; border:1px solid rgba(30,55,38,.45);
+    background: linear-gradient(145deg, var(--accent), var(--accent-dark));
+    display:grid; place-items:center; overflow:hidden; position:relative;
+    box-shadow: 2px 3px 5px rgba(0,0,0,.18);
+  }
+  .album img { width:100%; height:100%; object-fit:cover; display:none; }
+  .album .placeholder { font-size:30px; opacity:.85; color:#fff; }
+  .track-info { min-width:0; flex:1; }
+  .label { font: bold 9px monospace; letter-spacing:1.5px; opacity:.65; margin-bottom:6px; }
+  .song { font-size:17px; line-height:1.2; font-weight:800; overflow-wrap:anywhere; }
+  .artist { margin-top:6px; font-size:12px; opacity:.75; }
+  .eq { height:22px; display:flex; align-items:end; gap:3px; margin-top:10px; }
+  .eq i { display:block; width:4px; height:35%; background:var(--accent-dark); opacity:.8; border-radius:2px 2px 0 0; }
+  .playing .eq i { animation: bounce .65s ease-in-out infinite alternate; }
+  .eq i:nth-child(2n) { animation-delay:-.3s; }
+  .eq i:nth-child(3n) { animation-delay:-.48s; }
+  @keyframes bounce { from { height:18%; } to { height:100%; } }
+  .progress-area { margin-top:17px; }
+  .bar { height:5px; background:rgba(38,59,49,.2); border-radius:8px; overflow:hidden; }
+  .fill { height:100%; width:36%; background:var(--accent-dark); border-radius:8px; }
+  .times { display:flex; justify-content:space-between; margin-top:5px; font:10px monospace; opacity:.75; }
+  .controls { display:flex; align-items:center; justify-content:center; gap:17px; padding:15px 0 11px; }
+  button {
+    border:0; cursor:pointer; color:var(--button-ink); background:linear-gradient(145deg,var(--body-a),var(--body-b));
+    box-shadow: 2px 3px 6px rgba(0,0,0,.2), inset 1px 1px 2px #fff;
+    display:grid; place-items:center; transition:transform .12s ease, background .25s ease, color .25s ease;
+  }
+  button:active { transform:translateY(2px); box-shadow:inset 1px 2px 4px rgba(0,0,0,.2); }
+  .small { width:38px; height:38px; border-radius:50%; font-size:15px; }
+  .main { width:54px; height:54px; border-radius:50%; font-size:20px; color:var(--button-ink); }
+  .bottom { display:flex; justify-content:space-between; align-items:center; padding:0 6px 1px; }
+  .tiny { font:9px monospace; letter-spacing:1.2px; color:var(--muted-ink); }
+  .lock { font-size:12px; color:var(--muted-ink); }
+  @media (max-width:360px) {
+    .player { padding:12px; }
+    .screen { min-height:190px; padding:12px; }
+    .album { width:78px; height:78px; flex-basis:78px; }
+    .song { font-size:14px; }
+    .controls { gap:12px; }
+  }
+</style>
+</head>
+<body>
+<div class="player" id="player">
+  <div class="topline">
+    <div class="brand">SONIQ</div>
+    <div class="theme-switch">
+      <button type="button" id="blueTheme" class="active">SKY BLUE</button>
+      <button type="button" id="pinkTheme">SOFT PINK</button>
+    </div>
+  </div>
+
+  <section class="screen" id="screen">
+    <div class="screen-head">
+      <span>♫ MUSIC PLAYER</span>
+      <span class="status"><span id="mode">MP3</span><span class="battery"></span></span>
+    </div>
+    <div class="track">
+      <div class="album">
+        <img id="cover" alt="Album cover">
+        <span class="placeholder" id="placeholder">♪</span>
+      </div>
+      <div class="track-info">
+        <div class="label">NOW PLAYING</div>
+        <div class="song" id="song">Midnight Memories</div>
+        <div class="artist" id="artist">Unknown Artist</div>
+        <div class="eq" aria-label="Equalizer">
+          <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+        </div>
+      </div>
+    </div>
+    <div class="progress-area">
+      <div class="bar"><div class="fill" id="fill"></div></div>
+      <div class="times"><span id="elapsed">01:24</span><span id="duration">03:42</span></div>
+    </div>
+  </section>
+
+  <div class="controls">
+    <button class="small" id="prev" aria-label="Previous track">|◀</button>
+    <button class="main" id="play" aria-label="Play or pause">▶</button>
+    <button class="small" id="next" aria-label="Next track">▶|</button>
+  </div>
+  <div class="bottom">
+    <span class="tiny">VOL.  ♫  ━━━━━</span>
+    <span class="lock">▣ HOLD</span>
+    <span class="tiny" id="trackNo">01 / 03</span>
+  </div>
+</div>
+
+<script>
+  // 아래 곡 정보만 원하는 내용으로 바꾸면 됩니다.
+  // cover에는 이미지 URL을 넣고, 비워두면 기본 아이콘이 표시됩니다.
+  const tracks = [
+    { title: "Midnight Memories", artist: "Unknown Artist", duration: 222, cover: "" },
+    { title: "After the Rain", artist: "Unknown Artist", duration: 198, cover: "" },
+    { title: "Blue Hour", artist: "Unknown Artist", duration: 245, cover: "" }
+  ];
+
+  let index = 0, seconds = 84, playing = true;
+  const $ = id => document.getElementById(id);
+  const player = $("player");
+  const blueBtn = $("blueTheme");
+  const pinkBtn = $("pinkTheme");
+
+  function setTheme(isPink) {
+    player.classList.toggle("pink", isPink);
+    pinkBtn.classList.toggle("active", isPink);
+    blueBtn.classList.toggle("active", !isPink);
+  }
+
+  blueBtn.addEventListener("click", () => setTheme(false));
+  pinkBtn.addEventListener("click", () => setTheme(true));
+
+  const fmt = n => `${String(Math.floor(n/60)).padStart(2,"0")}:${String(n%60).padStart(2,"0")}`;
+
+  function render() {
+    const t = tracks[index];
+    $("song").textContent = t.title;
+    $("artist").textContent = t.artist;
+    $("duration").textContent = fmt(t.duration);
+    $("trackNo").textContent = `${String(index+1).padStart(2,"0")} / ${String(tracks.length).padStart(2,"0")}`;
+    $("cover").src = t.cover || "";
+    $("cover").style.display = t.cover ? "block" : "none";
+    $("placeholder").style.display = t.cover ? "none" : "block";
+    update();
+  }
+  function update() {
+    const t = tracks[index];
+    $("elapsed").textContent = fmt(seconds);
+    $("fill").style.width = `${Math.min(100, seconds/t.duration*100)}%`;
+    $("play").textContent = playing ? "Ⅱ" : "▶";
+    $("screen").classList.toggle("playing", playing);
+  }
+  function change(step) {
+    index = (index + step + tracks.length) % tracks.length;
+    seconds = 0; render();
+  }
+  $("play").addEventListener("click", () => { playing = !playing; update(); });
+  $("prev").addEventListener("click", () => change(-1));
+  $("next").addEventListener("click", () => change(1));
+  setInterval(() => {
+    if (!playing) return;
+    seconds++;
+    if (seconds >= tracks[index].duration) change(1);
+    else update();
+  }, 1000);
+  render();
+</script>
+</body>
+</html>
